@@ -32,13 +32,17 @@ import {
   discoverOAuthEndpoints,
   ensureAuthorizeAccepted,
   exchangeAuthorizationCode,
+  isLoopbackRedirectUri,
   oauthScopesFor,
   resetDiscoveryCache,
   resolveCallbackOrigin,
 } from './oauth.ts'
 import { PanelGateway, panelPasswordRef } from './panel.ts'
 import { registerDshGo } from './dshgo.ts'
+import { createCallbackListener } from './callback-listener.ts'
 import {
+  ROUTES,
+  callbackLangOf,
   describeOwnedRoutes,
   registerRoutes,
   type GroupsView,
@@ -246,6 +250,29 @@ export function apply(ctx: Context, config: ResolvedSub2apiSyncConfig): void {
   // verifier never leaves this process, and `state` is single-use.
   const oauthAttempts = new OAuthAttemptStore()
 
+  /**
+   * The redirect lands here, not on the Host's web server.
+   *
+   * The Host's admission layer rejects the provider's return trip twice over:
+   * a cross-site navigation is answered with a bare `forbidden` before any
+   * plugin code runs, and a same-site one still needs a `SameSite=Strict`
+   * session cookie (401 without). Neither gate is openable from a plugin
+   * (`WebRoute` has no auth or cross-site field), so the callback is served by
+   * a listener this plugin owns on 127.0.0.1 — the port is free to vary
+   * because RFC 8252 §7.3 pins only the path. The Host route stays registered
+   * as the fallback for a `oauthCallbackOrigin` override (reverse proxy / LAN
+   * entrance), where the browser never talks to loopback.
+   */
+  const callbackListener = createCallbackListener({
+    path: ROUTES.oauthCallback,
+    handle: async (query, acceptLanguage) => {
+      const answer = await deps.oauthCallback(query, callbackLangOf(acceptLanguage))
+      return answer.html
+    },
+  })
+
+  ctx.effect(() => () => { void callbackListener.dispose() })
+
   const deps: RouteDeps = {
     instance,
     authState: () => gateway.authState(source().email),
@@ -434,11 +461,24 @@ export function apply(ctx: Context, config: ResolvedSub2apiSyncConfig): void {
       // origin > the request's Host-derived origin (strict loopback). The
       // middle layer is what makes OAuth work through entry points the Host
       // header cannot see (rewriting reverse proxies, LAN IP access).
-      const redirectUri = resolveCallbackOrigin({
-        requestOrigin,
-        clientOrigin,
-        override: source().oauthCallbackOrigin,
-      })
+      const override = source().oauthCallbackOrigin
+      const resolved = resolveCallbackOrigin({ requestOrigin, clientOrigin, override })
+      // A loopback redirect is served by this plugin's own listener, so the
+      // Host's admission layer never sees the provider's cross-site return
+      // trip. The registered path is preserved: only the authority moves, which
+      // is exactly what RFC 8252 allows for a loopback client. An explicit
+      // oauthCallbackOrigin is a deliberate "use exactly this URL" statement
+      // (it may name a provider that pins the port), so it is never rewritten;
+      // a non-loopback entrance keeps the Host route as before.
+      const useListener = (override === undefined || override.trim().length === 0) && isLoopbackRedirectUri(resolved)
+      const redirectUri = !useListener
+        ? resolved
+        : await callbackListener.ensure()
+          .then((origin) => `${origin}${ROUTES.oauthCallback}`)
+          .catch((error: unknown) => {
+            ctx.logger.warn(`sub2api-sync: 回调监听器启动失败，回退到宿主路由（可能被宿主的跨站准入拒绝）：${error instanceof Error ? error.message : String(error)}`)
+            return resolved
+          })
       const endpoints = await discoverOAuthEndpoints(instanceValue)
       const { verifier, challenge } = await createPkcePair()
       const scope = oauthScopesFor(source().deleteOrphanKeys)
