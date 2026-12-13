@@ -11,6 +11,14 @@ const manifest = JSON.parse(readFileSync(new URL('../package.json', import.meta.
 }
 const credentialsPackage = '@deepseek-ai/dsh-credentials'
 
+/**
+ * The lowest host this plugin is proven to work on. Declared as a floor only:
+ * DSH's admission check is all-or-nothing (an unsatisfied `engines.dsh` skips
+ * the whole bundle, so the plugin disappears from the UI instead of degrading),
+ * which makes a range ceiling a hard kill switch rather than a safety net.
+ */
+const hostFloor = '>=0.2.0-rc.2'
+
 describe('runtime package metadata', () => {
   /**
    * The host resolves a plugin's bare @deepseek-ai/dsh-* imports through the
@@ -22,7 +30,7 @@ describe('runtime package metadata', () => {
    * optional peer — the same shape dsh-config-manager uses.
    */
   it('takes the credential helper from the host as an optional peer', () => {
-    expect(manifest.peerDependencies?.[credentialsPackage]).toBe('>=0.2.0-rc.2 <0.3.0-0')
+    expect(manifest.peerDependencies?.[credentialsPackage]).toBe(hostFloor)
     expect(manifest.peerDependenciesMeta?.[credentialsPackage]?.optional).toBe(true)
     expect(manifest.dependencies?.[credentialsPackage]).toBeUndefined()
   })
@@ -30,12 +38,26 @@ describe('runtime package metadata', () => {
   /**
    * `engines.dsh` decides compatibility alone: when it is present DSH ignores
    * the peer ranges for admission (dsh-app-boot: "an own `engines.dsh` range
-   * decides alone and peerDependencies are ignored"). The `-0` ceiling is what
-   * blocks a 0.3 host, including its prereleases, instead of letting one load
-   * this plugin half-way.
+   * decides alone and peerDependencies are ignored"). The floor is the only
+   * thing the code actually needs; anything above it is a contract question and
+   * is settled by evidence (host diff + live smoke), not by semver.
    */
-  it('declares the host range it is built against, with a 0.3 prerelease ceiling', () => {
-    expect(manifest.engines?.dsh).toBe('>=0.2.0-rc.2 <0.3.0-0')
+  it('declares a host floor and deliberately no upper bound', () => {
+    expect(manifest.engines?.dsh).toBe(hostFloor)
+    expect(manifest.engines?.dsh).not.toContain('<')
+  })
+
+  /**
+   * The peer ranges do not take part in admission while `engines.dsh` exists,
+   * but they take over the moment it is removed. Any peer that disagrees with
+   * the floor would then silently become the new gate.
+   */
+  it('keeps every host peer range identical to the floor', () => {
+    const hostPeers = Object.keys(manifest.peerDependencies ?? {}).filter((name) =>
+      name.startsWith('@deepseek-ai/dsh-'),
+    )
+    expect(hostPeers.length).toBeGreaterThan(0)
+    for (const name of hostPeers) expect(manifest.peerDependencies?.[name]).toBe(hostFloor)
   })
 })
 

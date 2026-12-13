@@ -18,16 +18,19 @@ A [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (DSH) plug
 - **Bilingual UI** — full zh/en settings card and plugin config card.
 - **Coexists cleanly** — the community plugin `GodD6366/dsh-sub2api` can stay installed; route names and credential references do not collide.
 
-**Requirements**: DSH 0.2.x (declared as `engines.dsh: >=0.2.0-rc.2 <0.3.0-0`; the 0.3 line is refused rather than loaded half-way) · Node ≥ 22.19 · a sub2api panel account that can read relay key plaintext (admin).
+**Requirements**: DSH ≥ 0.2.0-rc.2 (declared as `engines.dsh: >=0.2.0-rc.2` — **deliberately without an upper bound**, so no future host release can make the plugin vanish just by bumping its version) · Node ≥ 22.19 · a sub2api panel account that can read relay key plaintext (admin).
 
-**Host compatibility** — built and typechecked against DSH **0.2.2-rc.5**; the same build runs on **0.2.1-rc.4**:
+**Host compatibility** — built and typechecked against DSH **0.2.2-rc.5**; the same build runs on **0.2.1-rc.4** and **0.3.0-rc.1**:
 
 | DSH host | evidence |
 |---|---|
 | 0.2.0-rc.2 – 0.2.1-rc.5 | build + typecheck + 356 tests green (0.2.1-rc.4 verified byte-identical `lib/` output) |
 | 0.2.2-rc.1 | green apart from host removals this release no longer relies on |
 | 0.2.2-rc.2 – 0.2.2-rc.5 | ✅ since 0.4.1: the host dropped `useAnchoredPosition`, so panel placement is now plugin-owned |
-| 0.3.x | ⛔ refused by `engines.dsh` instead of loading half-way |
+| 0.3.0-rc.1 | ✅ since 0.5.0: host API surface is unchanged (12 packages with byte-identical `src`, all 9 primitives exports present, all 7 slot names unchanged, identical frontend loader bundle); live smoke — bundle loads, `/plugins/dsh-sub2api-sync/status` → 200 |
+| 0.3.0 final & later 0.3.x | admitted by `engines.dsh` (no ceiling); regressions are caught by the host-compat matrix described in [the 0.3.0 strategy note](docs/design/2026-12-13-dsh-compat-strategy.zh.md) |
+
+Why no upper bound: DSH's own admission check is all-or-nothing — an unsatisfied `engines.dsh` skips the whole bundle and the plugin silently disappears from the UI. A range ceiling therefore turns "maybe half-compatible" into "definitely unusable". The floor is what the plugin actually needs; anything above it is a contract question, answered by evidence rather than by semver.
 
 ## Install
 
