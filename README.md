@@ -28,7 +28,7 @@ A [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (DSH) plug
 | 0.2.2-rc.1 | green apart from host removals this release no longer relies on |
 | 0.2.2-rc.2 – 0.2.2-rc.5 | ✅ since 0.4.1: the host dropped `useAnchoredPosition`, so panel placement is now plugin-owned |
 | 0.3.0-rc.1 | ✅ since 0.5.0: host API surface is unchanged (12 packages with byte-identical `src`, all 9 primitives exports present, all 7 slot names unchanged, identical frontend loader bundle); live smoke — bundle loads, `/plugins/dsh-sub2api-sync/status` → 200 |
-| 0.3.0 final & later 0.3.x | admitted by `engines.dsh` (no ceiling); regressions are caught by the host-compat matrix described in [the 0.3.0 strategy note](docs/design/2026-12-13-dsh-compat-strategy.zh.md) |
+| 0.3.0 final & later 0.3.x | admitted by `engines.dsh` (floor only, no ceiling). No live smoke yet — 0.3.0 final is not published. The CI host matrix that should catch a future contract regression is still pending (P2 in [the 0.3.0 strategy note](docs/design/2026-12-13-dsh-compat-strategy.zh.md)) |
 
 Why no upper bound: DSH's own admission check is all-or-nothing — an unsatisfied `engines.dsh` skips the whole bundle and the plugin silently disappears from the UI. A range ceiling therefore turns "maybe half-compatible" into "definitely unusable". The floor is what the plugin actually needs; anything above it is a contract question, answered by evidence rather than by semver.
 
