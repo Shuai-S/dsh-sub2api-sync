@@ -85,6 +85,7 @@ dsh plugin --profile web add ./packages/llm/sub2api-sync
 - 一切秘密（面板 token、密码、各 relay key）只进 harness 凭据存储（确定性引用 `DSH_SUB2API_TOKEN_<实例哈希>`、`DSH_SUB2API_KEY_<key-id>`、`DSH_SUB2API_PASSWORD_<实例哈希>`、dsh-Go 原生设置槽 `DSH_SUB2API_PANEL_PASSWORD`），不进 settings、不进日志、不进会话；
 - `GET /keys` 只回 key 元数据（id/名称/分组/状态），**不回明文**；明文只用于引擎解析该 key 并即时写入凭据存储；
 - 宿主动作路由只接受回环同源请求；跨设备访问 web UI 时配置只读（平台 `memory` 模式），动作需在 `cordis.yml` 显式开启 `allowRemoteActions`（默认关闭）。
+- **回调由插件自持，不经宿主 Web 服务器**：授权完成后的浏览器重定向如果落在宿主路由上，一定会被准入层挡掉——服务商授权页用脚本跳转（`Sec-Fetch-Site: cross-site`）回 `forbidden`，同源刷新又因 `SameSite=Strict` 会话 cookie 回 `unauthorized`，两条都不是插件能配的。现在回调由插件在 `127.0.0.1` 上临时开的监听器接收：端口由内核分配、随尝试变化，路径保持 `/plugins/dsh-sub2api-sync/oauth/callback` 不变（RFC 8252 §7.3 允许回环端口任意、路径须已登记），空闲 11 分钟自动关停，插件卸载时一并 `dispose()`。
 - **网页授权的回调默认只认回环**：sub2api 实例的 dsh client 只登记本机回环回调（`http://127.0.0.1` / `[::1]`，端口不限）；用局域网 IP 打开本页时，实例会在同意页之前直接拒绝（RFC 6749 §4.1.2.1：不向未登记的 redirect_uri 跳转）。插件在发起前做一次预检，把实例的拒绝原因显示在对话框里，并在非回环页面上给出提示；跨设备请先用 `ssh -N -L <本地端口>:127.0.0.1:<端口>` 建隧道、以 `http://127.0.0.1:<本地端口>` 访问，或先在实例侧登记该回调地址（`oauthCallbackOrigin` 只改变插件提交的 origin，**登记仍在实例侧**）。授权是**一次性**动作——令牌落在宿主凭据库，成功一次后可继续用局域网 IP 操作；`localhost` 入口会自动规范化为 `127.0.0.1` 再提交。
 
 ## 同步做什么

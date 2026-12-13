@@ -24,7 +24,8 @@ A [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (DSH) plug
 
 | DSH host | evidence |
 |---|---|
-| 0.2.0-rc.2 – 0.2.1-rc.5 | build + typecheck + 356 tests green (0.2.1-rc.4 verified byte-identical `lib/` output) |
+| 0.2.0-rc.2 – 0.2.1-rc.5 | build + typecheck + 365 tests green (0.2.1-rc.4 verified byte-identical `lib/` output) |
+| 0.2.3-alpha.4 | ✅ the version this host runs: smoke `status` → 200; the OAuth callback lands on the plugin's own loopback listener (200 `Authorization complete`, `oauth/status` reports `signedIn`), while the same request to the Host route still answers 403 |
 | 0.2.2-rc.1 | green apart from host removals this release no longer relies on |
 | 0.2.2-rc.2 – 0.2.2-rc.5 | ✅ since 0.4.1: the host dropped `useAnchoredPosition`, so panel placement is now plugin-owned |
 | 0.3.0-rc.1 | ✅ since 0.5.0: host API surface is unchanged (12 packages with byte-identical `src`, all 9 primitives exports present, all 7 slot names unchanged, identical frontend loader bundle); live smoke — bundle loads, `/plugins/dsh-sub2api-sync/status` → 200 |
